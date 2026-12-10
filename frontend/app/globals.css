@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+:root {
+  --background: #090314;
+  --foreground: #f3f4f6;
+}
+
+
+body {
+  background: linear-gradient(135deg, #090314 0%, #15082a 50%, #05020a 100%);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+  min-height: 100vh;
+}

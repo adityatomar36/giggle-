@@ -8,6 +8,8 @@ frontend/.env.local
 # Python Virtual Environment & Cache
 .venv/
 venv/
+.venv312/
+**/.venv312/
 _pycache_/
 *.py[cod]
 

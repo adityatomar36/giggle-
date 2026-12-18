@@ -1,14 +1,117 @@
 @import "tailwindcss";
 
 :root {
-  --background: #090314;
+  --background: #050711;
   --foreground: #f3f4f6;
+  --accent: #ec4899;
+  --accent-soft: rgba(236, 72, 153, 0.22);
+  --surface: rgba(10, 14, 30, 0.72);
+  --surface-border: rgba(255, 255, 255, 0.14);
+  --bg-overlay-top: rgba(5, 7, 17, 0.12);
+  --bg-overlay-bottom: rgba(5, 7, 17, 0.28);
+  --bg-image: url("/loki-bg.jpeg");
 }
 
+html[data-theme="midnight"] {
+  --background: #040b18;
+  --foreground: #e2e8f0;
+  --surface: rgba(7, 19, 42, 0.78);
+  --surface-border: rgba(125, 211, 252, 0.2);
+  --bg-overlay-top: rgba(4, 11, 24, 0.25);
+  --bg-overlay-bottom: rgba(3, 9, 20, 0.55);
+}
+
+html[data-accent="pink"] {
+  --accent: #ec4899;
+  --accent-soft: rgba(236, 72, 153, 0.22);
+}
+
+html[data-accent="blue"] {
+  --accent: #3b82f6;
+  --accent-soft: rgba(59, 130, 246, 0.22);
+}
+
+html[data-accent="emerald"] {
+  --accent: #10b981;
+  --accent-soft: rgba(16, 185, 129, 0.22);
+}
+
+html[data-accent="amber"] {
+  --accent: #f59e0b;
+  --accent-soft: rgba(245, 158, 11, 0.22);
+}
 
 body {
-  background: linear-gradient(135deg, #090314 0%, #15082a 50%, #05020a 100%);
+  background-color: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
   min-height: 100vh;
+  margin: 0;
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+.giggle-home {
+  position: relative;
+  min-height: 100dvh;
+  overflow: hidden;
+  background-color: var(--background);
+}
+
+.giggle-home::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(
+      to bottom,
+      var(--bg-overlay-top),
+      var(--bg-overlay-bottom)
+    ),
+    var(--bg-image);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  transform: none;
+}
+
+@media (max-width: 767px) {
+  .giggle-home::before {
+    background-size: cover;
+    background-position: center;
+  }
+}
+
+.giggle-home > * {
+  position: relative;
+  z-index: 1;
+}
+
+.nav-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.875rem;
+  color: #ffffff;
+  background: linear-gradient(135deg, var(--accent), #1d4ed8);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 4px 14px var(--accent-soft);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.nav-avatar:hover {
+  transform: scale(1.06);
+}
+
+.footer-status {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background-color: var(--accent);
+  display: inline-block;
 }

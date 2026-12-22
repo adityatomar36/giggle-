@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePreferences } from "@/components/PreferencesProvider";
 
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL || "https://giggle-26l3.vercel.app";
+
 interface SearchResult {
   title?: string;
   url?: string;
@@ -88,10 +91,7 @@ function detectVideoSection(item: SearchResult, rawUrl: string): VideoSectionKey
   const explicit = (item.publisher || item.source || "").toLowerCase();
   const lowUrl = rawUrl.toLowerCase();
 
-  if (
-    lowUrl.includes("instagram.com") ||
-    explicit.includes("instagram")
-  ) {
+  if (lowUrl.includes("instagram.com") || explicit.includes("instagram")) {
     return "Instagram";
   }
   if (
@@ -185,7 +185,7 @@ export default function SearchPage() {
     setAiLoading(true);
     setAiOverview("");
 
-    fetch("http://127.0.0.1:8000/api/ai/chat", {
+    fetch(`${API_BASE}/api/ai/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       signal: controller.signal,
@@ -252,7 +252,7 @@ export default function SearchPage() {
     }
 
     fetch(
-      `http://127.0.0.1:8000/api/search?q=${encodeURIComponent(q)}&category=${encodeURIComponent(category)}`,
+      `${API_BASE}/api/search?q=${encodeURIComponent(q)}&category=${encodeURIComponent(category)}`,
       { signal: controller.signal }
     )
       .then((response) => {
@@ -321,6 +321,14 @@ export default function SearchPage() {
     const newUrl = `/search?q=${encodeURIComponent(query)}&category=${catId}`;
     window.history.pushState({}, "", newUrl);
     fetchSearchResults(query, catId);
+  };
+
+  const handleCopyAi = () => {
+    const textToCopy = aiOverview || data?.ai_overview || "";
+    if (!textToCopy) return;
+    navigator.clipboard?.writeText(textToCopy);
+    setCopiedAi(true);
+    setTimeout(() => setCopiedAi(false), 1800);
   };
 
   const activeMapTarget = mapQuery || query || "India";
@@ -415,6 +423,8 @@ export default function SearchPage() {
       groupedVideos[sec].push(item);
     });
   }
+
+  const displayedAiText = aiOverview || data?.ai_overview || "";
 
   return (
     <main className="min-h-screen bg-[#0c0e14] text-[#e8eaed] pb-20">
@@ -612,7 +622,35 @@ export default function SearchPage() {
 
             {!loading && !error && (
               <>
-                {/* SECTION-WISE VIDEOS VIEW */}
+                {currentCategory === "all" && (aiLoading || displayedAiText) && (
+                  <div className="mb-6 max-w-3xl rounded-2xl border border-blue-400/25 bg-[#121829] p-4 sm:p-5">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold tracking-wide text-blue-300 uppercase">
+                        AI Overview
+                      </span>
+                      {displayedAiText && (
+                        <button
+                          type="button"
+                          onClick={handleCopyAi}
+                          className="cursor-pointer rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-gray-300 hover:bg-white/10"
+                        >
+                          {copiedAi ? "Copied ✓" : "Copy"}
+                        </button>
+                      )}
+                    </div>
+                    {aiLoading && !displayedAiText ? (
+                      <div className="space-y-2 animate-pulse">
+                        <div className="h-3.5 w-full rounded bg-white/10" />
+                        <div className="h-3.5 w-5/6 rounded bg-white/10" />
+                      </div>
+                    ) : (
+                      <p className="text-sm leading-relaxed text-gray-200 whitespace-pre-line">
+                        {displayedAiText}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 {currentCategory === "videos" ? (
                   <div className="max-w-6xl space-y-8">
                     {videoSectionsConfig.map((sec) => {
@@ -630,7 +668,8 @@ export default function SearchPage() {
                                 {sec.title}
                               </span>
                               <span className="text-xs text-gray-400">
-                                {items.length} {items.length === 1 ? "item" : "items"}
+                                {items.length}{" "}
+                                {items.length === 1 ? "item" : "items"}
                               </span>
                             </div>
 
@@ -818,249 +857,133 @@ export default function SearchPage() {
                         </span>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="mr-1 text-[11px] tracking-wider text-gray-500 uppercase">
-                          Direct stores:
-                        </span>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
                         {quickStores.map((store) => (
                           <a
                             key={store.name}
                             href={store.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className={`rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium transition ${store.color}`}
+                            className={`rounded-xl border border-white/10 bg-white/[0.03] p-3 transition ${store.color}`}
                           >
-                            {store.name} ↗
+                            <div className="text-sm font-semibold">
+                              {store.name} ↗
+                            </div>
+                            <p className="mt-1 text-xs text-gray-400">
+                              {store.desc}
+                            </p>
                           </a>
                         ))}
                       </div>
                     </div>
 
-                    {data?.results && data.results.length > 0 && (
-                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        {data.results.map((item, index) => {
-                          const itemUrl = cleanExternalUrl(item.url || item.link);
-                          const imgUrl =
-                            item.thumbnail || item.img_src || item.image;
-                          const domain = item.source || getDomain(itemUrl);
-
-                          return (
-                            <a
-                              key={index}
-                              href={itemUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="group flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#141824] transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-400/50 hover:bg-[#191f30]"
-                            >
-                              {imgUrl && (
-                                <div className="aspect-[16/10] overflow-hidden bg-white/5">
-                                  <img
-                                    src={imgUrl}
-                                    alt={item.title || "Product"}
-                                    loading="lazy"
-                                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                                  />
-                                </div>
-                              )}
-
-                              <div className="flex flex-1 flex-col justify-between gap-3 p-4">
-                                <div className="space-y-2">
-                                  <div className="flex items-center justify-between gap-2">
-                                    <div className="flex min-w-0 items-center gap-2">
-                                      <img
-                                        src={`https://www.google.com/s2/favicons?domain=${domain}&sz=32`}
-                                        alt=""
-                                        loading="lazy"
-                                        className="h-4 w-4 shrink-0 rounded-sm"
-                                      />
-                                      <span className="truncate text-xs font-medium text-gray-300">
-                                        {domain}
-                                      </span>
-                                    </div>
-                                    {item.price && (
-                                      <span className="shrink-0 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-300">
-                                        {item.price}
-                                      </span>
-                                    )}
-                                  </div>
-
-                                  <h3 className="line-clamp-2 text-sm leading-snug font-semibold text-gray-100 transition group-hover:text-[#8ab4f8]">
-                                    {item.title}
-                                  </h3>
-
-                                  {(item.snippet || item.description) && (
-                                    <p className="line-clamp-2 text-xs leading-relaxed text-gray-400">
-                                      {item.snippet || item.description}
-                                    </p>
-                                  )}
-                                </div>
-
-                                <div className="flex items-center justify-between border-t border-white/5 pt-2 text-xs font-medium">
-                                  <span className="text-blue-400 group-hover:text-blue-300">
-                                    View deal
-                                  </span>
-                                  <span className="text-gray-500 transition group-hover:text-blue-300">
-                                    ↗
-                                  </span>
-                                </div>
-                              </div>
-                            </a>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                ) : currentCategory === "images" ? (
-                  data?.results && data.results.length > 0 ? (
-                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-                      {data.results.map((item, index) => {
-                        const imgUrl =
-                          item.thumbnail ||
-                          item.img_src ||
-                          item.image ||
-                          item.url;
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      {(data?.results || []).map((item, idx) => {
                         const targetUrl = cleanExternalUrl(item.url || item.link);
-                        if (!imgUrl) return null;
-
+                        const imgUrl =
+                          item.image || item.thumbnail || item.img_src || "";
                         return (
                           <a
-                            key={index}
+                            key={idx}
                             href={targetUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="group block overflow-hidden rounded-xl border border-white/5 bg-[#161922] transition hover:border-blue-400/40"
+                            className="flex flex-col justify-between gap-3 rounded-2xl border border-white/10 bg-[#151926] p-4 transition hover:border-blue-400/40"
                           >
-                            <div className="aspect-[4/3] overflow-hidden bg-black/40">
-                              <img
-                                src={imgUrl}
-                                alt={item.title || "Image"}
-                                loading="lazy"
-                                className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                              />
+                            <div className="space-y-2.5">
+                              {imgUrl && (
+                                <div className="flex h-40 items-center justify-center overflow-hidden rounded-xl bg-black/30 p-2">
+                                  <img
+                                    src={imgUrl}
+                                    alt={item.title || query}
+                                    loading="lazy"
+                                    className="max-h-full max-w-full object-contain"
+                                  />
+                                </div>
+                              )}
+                              <h2 className="line-clamp-2 text-sm font-semibold text-gray-100">
+                                {item.title || query}
+                              </h2>
+                              {(item.snippet || item.description) && (
+                                <p className="line-clamp-2 text-xs text-gray-400">
+                                  {item.snippet || item.description}
+                                </p>
+                              )}
                             </div>
-                            <div className="p-2.5">
-                              <p className="truncate text-xs font-medium text-gray-200">
-                                {item.title || "View Image"}
-                              </p>
-                              <p className="mt-0.5 truncate text-[11px] text-gray-500">
-                                {getDomain(targetUrl)}
-                              </p>
+
+                            <div className="flex items-center justify-between border-t border-white/10 pt-2.5 text-xs">
+                              <span className="font-semibold text-emerald-300">
+                                {item.price || "Check Price"}
+                              </span>
+                              <span className="text-gray-400">
+                                {item.source || getDomain(targetUrl)}
+                              </span>
                             </div>
                           </a>
                         );
                       })}
                     </div>
-                  ) : (
-                    <div className="max-w-xl rounded-2xl border border-white/10 bg-[#141824] p-5 text-sm text-gray-300">
-                      No images found right now. Try searching again or check a broader keyword.
-                    </div>
-                  )
+                  </div>
+                ) : currentCategory === "images" ? (
+                  <div className="grid max-w-6xl grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                    {(data?.results || []).map((item, idx) => {
+                      const imgSrc =
+                        item.img_src ||
+                        item.image ||
+                        item.thumbnail ||
+                        item.url ||
+                        "";
+                      const pageUrl = cleanExternalUrl(item.url || item.link);
+                      if (!imgSrc) return null;
+                      return (
+                        <a
+                          key={idx}
+                          href={pageUrl !== "#" ? pageUrl : cleanExternalUrl(imgSrc)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="group overflow-hidden rounded-2xl border border-white/10 bg-[#151926] transition hover:border-blue-400/50"
+                        >
+                          <div className="aspect-square overflow-hidden bg-black/40">
+                            <img
+                              src={imgSrc}
+                              alt={item.title || query}
+                              loading="lazy"
+                              className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                            />
+                          </div>
+                          <div className="p-2.5">
+                            <p className="line-clamp-1 text-xs font-medium text-gray-200">
+                              {item.title || query}
+                            </p>
+                            <p className="line-clamp-1 text-[11px] text-gray-400">
+                              {item.source || getDomain(pageUrl)}
+                            </p>
+                          </div>
+                        </a>
+                      );
+                    })}
+                  </div>
                 ) : (
                   <div className="max-w-2xl space-y-6">
-                    {currentCategory === "all" && (aiLoading || aiOverview) && (
-                      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-500/60 via-purple-500/60 to-pink-500/60 p-[1.5px] shadow-[0_0_35px_rgba(99,102,241,0.18)] transition-all duration-500">
-                        <div className="pointer-events-none absolute inset-0 animate-pulse bg-gradient-to-r from-blue-500/30 via-purple-500/30 to-pink-500/30 blur-xl" />
-
-                        <div className="relative space-y-3.5 rounded-[15px] bg-[#0f1320]/95 p-5 backdrop-blur-xl">
-                          <div className="flex items-center justify-between gap-3">
-                            <div className="flex items-center gap-2.5">
-                              <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-400/30 bg-gradient-to-r from-blue-500/20 via-purple-500/20 to-pink-500/20 px-3 py-1 text-xs font-semibold text-blue-200 shadow-inner">
-                                <span className="animate-spin [animation-duration:6s]">
-                                  ✦
-                                </span>
-                                Giggle AI
-                              </span>
-                              <span className="text-xs font-medium text-gray-400">
-                                AI Overview
-                              </span>
-                            </div>
-
-                            {aiLoading ? (
-                              <div className="flex items-center gap-1.5 text-xs text-purple-300">
-                                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-400 [animation-delay:-0.2s]" />
-                                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-purple-400 [animation-delay:-0.1s]" />
-                                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-pink-400" />
-                                <span className="ml-1 text-[11px] font-medium">
-                                  Thinking...
-                                </span>
-                              </div>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (navigator.clipboard?.writeText) {
-                                    navigator.clipboard
-                                      .writeText(aiOverview)
-                                      .catch(() => {});
-                                  }
-                                  setCopiedAi(true);
-                                  setTimeout(() => setCopiedAi(false), 1800);
-                                }}
-                                className="cursor-pointer rounded-full border border-white/10 bg-white/[0.06] px-3 py-1 text-[11px] font-medium text-gray-300 transition hover:bg-white/[0.12] hover:text-white"
-                              >
-                                {copiedAi ? "Copied ✓" : "Copy"}
-                              </button>
-                            )}
-                          </div>
-
-                          {aiLoading && !aiOverview ? (
-                            <div className="space-y-2.5 pt-1">
-                              <div className="h-3.5 w-full animate-pulse rounded-full bg-gradient-to-r from-white/5 via-white/15 to-white/5" />
-                              <div className="h-3.5 w-11/12 animate-pulse rounded-full bg-gradient-to-r from-white/5 via-white/15 to-white/5 [animation-delay:150ms]" />
-                              <div className="h-3.5 w-4/5 animate-pulse rounded-full bg-gradient-to-r from-white/5 via-white/15 to-white/5 [animation-delay:300ms]" />
-                            </div>
-                          ) : (
-                            <div className="whitespace-pre-line text-[14.5px] leading-relaxed tracking-[0.01em] text-[#e8eaed] transition-opacity duration-500">
-                              {aiOverview}
-                            </div>
-                          )}
-
-                          {!aiLoading && aiOverview && (
-                            <div className="flex items-center justify-between border-t border-white/5 pt-2 text-[11px] text-gray-500">
-                              <span>Generated instantly by Giggle AI</span>
-                              <span className="text-blue-400/80">
-                                Fast Overview
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    {data?.results?.map((item, index) => {
-                      const itemUrl = cleanExternalUrl(item.url || item.link);
-                      const domain = getDomain(itemUrl);
-
+                    {(data?.results || []).map((item, idx) => {
+                      const linkHref = cleanExternalUrl(item.url || item.link);
+                      const domain = item.source || getDomain(linkHref);
                       return (
-                        <article key={index} className="group">
+                        <article key={idx} className="space-y-1.5">
+                          <div className="flex items-center gap-2 text-xs text-gray-400">
+                            <span>{domain}</span>
+                            {item.date && <span>• {item.date}</span>}
+                          </div>
                           <a
-                            href={itemUrl}
+                            href={linkHref}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="mb-1 flex items-center gap-2.5"
+                            className="block text-lg font-medium text-[#8ab4f8] hover:underline"
                           >
-                            <img
-                              src={`https://www.google.com/s2/favicons?domain=${domain}&sz=32`}
-                              alt=""
-                              loading="lazy"
-                              className="h-5 w-5 rounded-full bg-white/10"
-                            />
-                            <span className="truncate text-xs text-gray-400">
-                              {item.source || domain}
-                            </span>
+                            {item.title || linkHref}
                           </a>
-
-                          <a
-                            href={itemUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="block text-lg font-medium text-[#8ab4f8] group-hover:underline"
-                          >
-                            {item.title || itemUrl}
-                          </a>
-
                           {(item.snippet || item.description) && (
-                            <p className="mt-1 text-sm leading-relaxed text-gray-300">
+                            <p className="text-sm leading-relaxed text-gray-300">
                               {item.snippet || item.description}
                             </p>
                           )}
